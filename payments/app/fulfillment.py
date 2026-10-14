@@ -17,7 +17,7 @@ from app.products import get_product
 
 log = logging.getLogger("payments.fulfillment")
 
-QUEUE_PATH = Path(os.environ.get("FULFILLMENT_QUEUE_PATH", "/app/data/pending_orders.jsonl"))
+QUEUE_PATH = Path(os.environ.get("FULFILLMENT_QUEUE_PATH", "/tmp/pending_orders.jsonl"))
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
 SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 WORKFLOWIQ_ORDER_WEBHOOK_URL = os.environ.get("WORKFLOWIQ_ORDER_WEBHOOK_URL", "")
