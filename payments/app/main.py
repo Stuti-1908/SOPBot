@@ -80,6 +80,28 @@ def create_checkout(product_id: str):
     return redirect(session.url, code=303)
 
 
+def _is_our_checkout(session: dict) -> bool:
+    """Other products (e.g. YourInboxHero) share this Stripe account, and
+    Stripe delivers every account event to every endpoint. Only checkouts
+    created by create_checkout carry one of our product ids."""
+    return (session.get("metadata") or {}).get("product_id", "") in CATALOG
+
+
+def _charge_is_ours(charge: dict) -> bool:
+    """Refunds/disputes carry no product metadata; trace the charge back to
+    the Checkout Session that created it. Fails closed: if ownership can't
+    be confirmed, access is not revoked (staff can still revoke by hand)."""
+    payment_intent = charge.get("payment_intent")
+    if not payment_intent:
+        return False
+    try:
+        sessions = stripe.checkout.Session.list(payment_intent=payment_intent, limit=1).data
+    except Exception as e:
+        log.error("Could not look up checkout session for %s: %s", payment_intent, e)
+        return False
+    return bool(sessions) and _is_our_checkout(sessions[0].to_dict())
+
+
 def _product_page_url(product_id: str) -> str:
     """The marketing site is split into separate SOPBot/WorkflowIQ pages
     (see marketing/sopbot.html and marketing/workflowiq.html) - route the
@@ -129,6 +151,8 @@ def stripe_webhook():
 
     if event_type == "checkout.session.completed":
         session = event.get("data", {}).get("object", {})
+        if not _is_our_checkout(session):
+            return jsonify(status="ignored", reason="not_a_sopbot_checkout"), 200
         if session.get("payment_status") != "paid":
             return jsonify(status="ignored", payment_status=session.get("payment_status")), 200
         fulfill_order(session)
@@ -136,6 +160,8 @@ def stripe_webhook():
 
     if event_type == "charge.refunded":
         charge = event.get("data", {}).get("object", {})
+        if not _charge_is_ours(charge):
+            return jsonify(status="ignored", reason="not_a_sopbot_charge"), 200
         email = (charge.get("billing_details") or {}).get("email", "")
         if email:
             revoke_client_access(email, reason="refunded")
@@ -147,7 +173,9 @@ def stripe_webhook():
         email = ""
         if charge_id:
             try:
-                charge = stripe.Charge.retrieve(charge_id)
+                charge = stripe.Charge.retrieve(charge_id).to_dict()
+                if not _charge_is_ours(charge):
+                    return jsonify(status="ignored", reason="not_a_sopbot_charge"), 200
                 email = (charge.get("billing_details") or {}).get("email", "")
             except Exception as e:
                 log.error("Could not retrieve charge %s for dispute: %s", charge_id, e)
