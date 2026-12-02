@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="facebook-domain-verification" content="jcg9tpahbn8i0sz9n91wipwr38g0cd" />
+<title>Free SOPBot Trial - Document 10 processes free</title>
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1105832531632003');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
+/></noscript>
+<!-- End Meta Pixel Code -->
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/img/favicon-180.png">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .trial { padding: 48px 0 80px; }
+  .trial-card {
+    max-width: 760px; margin: 0 auto; background: var(--ground-raised);
+    border: 1px solid var(--rule); border-radius: 12px; padding: 32px;
+  }
+  .trial h1 { font-size: clamp(1.8rem, 3.4vw, 2.5rem); font-weight: 500; margin: 0 0 12px; }
+  .trial p.lede { color: var(--ink-soft); line-height: 1.6; margin: 0 0 24px; }
+  .field { display: block; margin-bottom: 14px; }
+  .field span { display: block; font-size: 0.85rem; color: var(--ink-soft); margin-bottom: 6px; }
+  .field input, .composer textarea {
+    width: 100%; padding: 12px 14px; font: inherit; color: var(--ink);
+    background: var(--ground); border: 1px solid var(--rule); border-radius: 8px;
+  }
+  .field input:focus, .composer textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hint { font-size: 0.85rem; color: var(--ink-soft); margin: -6px 0 12px; line-height: 1.5; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; font-size: 0.82rem; color: var(--ink-soft); margin: 0 0 18px; line-height: 1.5; }
+  .consent input { margin-top: 3px; accent-color: var(--accent); }
+  button.btn-primary, button.btn-ghost { cursor: pointer; border: none; font: inherit; }
+  button[disabled] { opacity: 0.55; cursor: not-allowed; }
+  .msg { padding: 12px 14px; border-radius: 8px; margin: 14px 0 0; font-size: 0.95rem; line-height: 1.5; }
+  .msg.error { background: rgba(193, 96, 42, 0.12); color: var(--ink); border: 1px solid var(--accent); }
+  .msg.ok { background: rgba(94, 124, 90, 0.14); border: 1px solid var(--confirm); }
+  .credits { font-family: 'Space Mono', monospace; font-size: 0.8rem; color: var(--ink-soft); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .sop-list { list-style: none; padding: 0; margin: 16px 0 0; }
+  .sop-list li { border-top: 1px solid var(--rule); padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; }
+  .sop-list button { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; padding: 0; }
+  .chat { height: 420px; overflow-y: auto; background: var(--ground); border: 1px solid var(--rule);
+          border-radius: 10px; padding: 16px; margin: 18px 0 12px; }
+  .bubble { max-width: 85%; padding: 10px 14px; border-radius: 12px; margin: 0 0 10px; line-height: 1.5; white-space: pre-wrap; }
+  .bubble.bot { background: var(--ground-raised); border: 1px solid var(--rule); }
+  .bubble.you { background: var(--accent); color: #FAF6EF; margin-left: auto; }
+  .bubble.typing { color: var(--ink-faint); font-style: italic; }
+  .composer { display: flex; gap: 10px; }
+  .composer textarea { resize: none; height: 54px; }
+  .voice-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 0.85rem; color: var(--ink-soft); }
+  .listening { color: var(--accent); font-weight: 600; }
+  .sop-doc h2 { font-size: 1.5rem; margin: 0 0 6px; }
+  .sop-doc h3 { font-size: 1.05rem; margin: 22px 0 8px; }
+  .sop-doc .meta { color: var(--ink-soft); margin: 0 0 3px; }
+  .sop-doc .step { margin: 0 0 14px; padding: 12px 14px; background: var(--ground); border: 1px solid var(--rule); border-radius: 8px; }
+  .sop-doc .step small { display: block; color: var(--ink-soft); margin-top: 4px; }
+  .hidden { display: none !important; }
+  @media (max-width: 600px) { .trial-card { padding: 20px 16px; } .chat { height: 360px; } }
+  @media print {
+    nav, footer, .no-print { display: none !important; }
+    .trial-card { border: none; background: #fff; padding: 0; }
+    body { background: #fff; color: #000; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a href="index.html" class="brand"><img src="assets/img/logo-cropped.png" alt="The SOP Bot" class="brand-logo"></a>
+    <div class="nav-links">
+      <a href="sopbot.html">SOPBot</a>
+      <a href="workflowiq.html">WorkflowIQ</a>
+    </div>
+    <a href="sopbot.html#pricing" class="nav-cta">Pricing</a>
+  </div>
+</nav>
+
+<section class="trial">
+  <div class="wrap">
+    <div class="trial-card">
+
+      <!-- 1. Sign up -->
+      <div id="view-signup" class="hidden">
+        <div class="eyebrow">Free trial</div>
+        <h1>Document up to 10 processes, free.</h1>
+        <p class="lede">Answer a short interview by chat or by talking in your browser. SOPBot turns it into a step-by-step SOP your team can follow. No card, no call.</p>
+        <form id="signup-form">
+          <label class="field"><span>Your first name</span><input name="name" maxlength="80" required autocomplete="given-name"></label>
+          <label class="field"><span>Company</span><input name="company" maxlength="120" required autocomplete="organization"></label>
+          <label class="field"><span>Work email</span><input name="email" type="email" maxlength="200" required autocomplete="email"></label>
+          <label class="field"><span>Mobile number</span><input name="phone" type="tel" maxlength="40" required autocomplete="tel" placeholder="+1 555 123 4567"></label>
+          <p class="hint">We'll text you when your SOPs are ready, and with a few quick questions to help you prepare for your interviews.</p>
+          <label class="consent"><input name="sms_consent" type="checkbox" required>
+            <span>I agree to receive text messages from SOPBot about my free trial. Message and data rates may apply. Reply STOP to opt out.</span></label>
+          <button class="btn-primary" type="submit">Email me my free trial link</button>
+        </form>
+        <div id="signup-msg"></div>
+      </div>
+
+      <!-- 2. Workspace -->
+      <div id="view-home" class="hidden">
+        <div class="row">
+          <div><div class="eyebrow">Free trial</div><h1 id="home-title">Your SOPs</h1></div>
+          <div class="credits" id="credits"></div>
+        </div>
+        <p class="lede">Each interview documents one process and takes about 10-15 minutes. You'll see the SOP straight away, and we'll email you a copy.</p>
+        <div class="row">
+          <button class="btn-primary" id="start-btn" type="button">Start a new SOP</button>
+          <button class="btn-ghost" id="signout-btn" type="button">Sign out</button>
+        </div>
+        <div id="home-msg"></div>
+        <ul class="sop-list" id="sop-list"></ul>
+      </div>
+
+      <!-- 3. Interview -->
+      <div id="view-chat" class="hidden">
+        <div class="row">
+          <h1 style="font-size:1.6rem;margin:0;">Interview</h1>
+          <button class="btn-ghost no-print" id="back-btn" type="button">Back to my SOPs</button>
+        </div>
+        <div class="chat" id="chat" aria-live="polite"></div>
+        <div class="composer">
+          <textarea id="input" placeholder="Type your answer..." maxlength="2000" aria-label="Your answer"></textarea>
+          <button class="btn-primary" id="send-btn" type="button">Send</button>
+        </div>
+        <div class="voice-bar">
+          <button class="btn-ghost" id="voice-btn" type="button">Talk instead</button>
+          <span id="voice-status"></span>
+        </div>
+        <div class="row" style="margin-top:18px;">
+          <span class="credits" id="chat-hint">When you've described the whole process, generate your SOP.</span>
+          <button class="btn-primary" id="finish-btn" type="button" disabled>Generate my SOP</button>
+        </div>
+        <div id="chat-msg"></div>
+      </div>
+
+      <!-- 4. SOP -->
+      <div id="view-sop" class="hidden">
+        <div class="row no-print" style="margin-bottom:18px;">
+          <button class="btn-ghost" id="sop-back-btn" type="button">Back to my SOPs</button>
+          <div class="row">
+            <button class="btn-ghost" id="copy-btn" type="button">Copy text</button>
+            <button class="btn-primary" id="print-btn" type="button">Print / Save as PDF</button>
+          </div>
+        </div>
+        <div id="sop-msg" class="no-print"></div>
+        <article class="sop-doc" id="sop-doc"></article>
+      </div>
+
+      <!-- Loading -->
+      <div id="view-loading"><p class="lede">Loading...</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="brand"><img src="assets/img/logo-cropped.png" alt="The SOP Bot" class="brand-logo"></div>
+    <div class="footer-links"><a href="sopbot.html">SOPBot</a><a href="workflowiq.html">WorkflowIQ</a></div>
+    <div class="footer-links">by DadaAI</div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const API = 'https://sop-bot-h57s.vercel.app/trial';
+  const KEY_SESSION = 'sopbot_trial_session';
+  const KEY_CHAT = 'sopbot_trial_chat';
+  const MIN_TURNS = 4;
+
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+
+  let session = store.get(KEY_SESSION);
+  let profile = null;
+  let messages = [];
+  let complete = false;
+  let busy = false;
+
+  function show(view) {
+    ['signup', 'home', 'chat', 'sop', 'loading'].forEach((v) => $('view-' + v).classList.toggle('hidden', v !== view));
+    window.scrollTo(0, 0);
+  }
+  function note(id, text, kind) {
+    const el = $(id);
+    el.innerHTML = '';
+    if (!text) return;
+    const d = document.createElement('div');
+    d.className = 'msg ' + (kind || 'error');
+    d.textContent = text;
+    el.appendChild(d);
+  }
+
+  async function call(path, opts) {
+    opts = opts || {};
+    const headers = { 'Content-Type': 'application/json' };
+    if (session) headers.Authorization = 'Bearer ' + session;
+    let res;
+    try {
+      res = await fetch(API + path, { method: opts.method || 'POST', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    } catch (e) {
+      throw new Error('Connection problem. Check your internet and try again.');
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) { signOut(); throw new Error('Your session expired. Request a new link below.'); }
+    if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+    return data;
+  }
+
+  function signOut() {
+    session = null; profile = null;
+    store.del(KEY_SESSION); store.del(KEY_CHAT);
+    show('signup');
+  }
+
+  // ── Sign up ──
+  $('signup-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, btn = f.querySelector('button');
+    btn.disabled = true; note('signup-msg', '');
+    try {
+      await call('/signup', { body: { name: f.name.value, company: f.company.value, email: f.email.value,
+                                      phone: f.phone.value, sms_consent: f.sms_consent.checked } });
+      note('signup-msg', 'Check your inbox for a link to start (it can take a minute, and may land in Promotions or Spam).', 'ok');
+      f.reset();
+    } catch (err) { note('signup-msg', err.message); }
+    btn.disabled = false;
+  });
+
+  // ── Home ──
+  function renderHome() {
+    $('home-title').textContent = profile.company + ' SOPs';
+    const left = profile.sop_limit - profile.sops_used;
+    $('credits').textContent = profile.sops_used + ' of ' + profile.sop_limit + ' free SOPs used';
+    $('start-btn').disabled = left <= 0;
+    note('home-msg', left <= 0 ? "You've used all your free SOPs. Get a pack to keep documenting - and let your whole team call it in." : '', 'ok');
+    if (left <= 0) {
+      const a = document.createElement('a');
+      a.href = 'sopbot.html#pricing'; a.className = 'btn-primary'; a.style.marginTop = '12px'; a.style.display = 'inline-block';
+      a.textContent = 'See SOPBot packs';
+      $('home-msg').appendChild(a);
+    }
+    const list = $('sop-list'); list.innerHTML = '';
+    profile.sops.forEach((s) => {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.textContent = s.process_name + ' - ' + new Date(s.created_at).toLocaleDateString();
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Open';
+      b.addEventListener('click', () => openSop(s.id));
+      li.append(span, b); list.appendChild(li);
+    });
+    show('home');
+  }
+
+  async function loadProfile() {
+    const data = await call('/me', { method: 'GET' });
+    profile = data.profile;
+    renderHome();
+  }
+
+  $('signout-btn').addEventListener('click', signOut);
+  $('start-btn').addEventListener('click', startInterview);
+  $('back-btn').addEventListener('click', () => { stopVoice(); renderHome(); });
+  $('sop-back-btn').addEventListener('click', () => loadProfile().catch((e) => note('sop-msg', e.message)));
+
+  // ── Interview ──
+  function saveChat() { store.set(KEY_CHAT, JSON.stringify({ messages, complete })); }
+  function bubble(role, text, extra) {
+    const d = document.createElement('div');
+    d.className = 'bubble ' + (role === 'assistant' ? 'bot' : 'you') + (extra ? ' ' + extra : '');
+    d.textContent = text;
+    $('chat').appendChild(d);
+    $('chat').scrollTop = $('chat').scrollHeight;
+    return d;
+  }
+  function refreshChatUi() {
+    const turns = messages.filter((m) => m.role === 'user').length;
+    $('finish-btn').disabled = busy || turns < MIN_TURNS;
+    $('send-btn').disabled = busy;
+    $('chat-hint').textContent = complete ? 'All set - generate your SOP now.' :
+      (turns < MIN_TURNS ? 'Answer a few questions to unlock your SOP.' : "When you've described the whole process, generate your SOP.");
+  }
+
+  async function startInterview() {
+    note('chat-msg', ''); $('chat').innerHTML = '';
+    const saved = JSON.parse(store.get(KEY_CHAT) || 'null');
+    show('chat');
+    if (saved && saved.messages && saved.messages.length) {
+      messages = saved.messages; complete = !!saved.complete;
+      messages.forEach((m) => bubble(m.role, m.content));
+      refreshChatUi();
+      return;
+    }
+    messages = []; complete = false;
+    await askBot();
+  }
+
+  async function askBot() {
+    busy = true; refreshChatUi();
+    const typing = bubble('assistant', 'Typing...', 'typing');
+    try {
+      const data = await call('/chat', { body: { messages } });
+      typing.remove();
+      messages.push({ role: 'assistant', content: data.reply });
+      complete = complete || data.complete;
+      bubble('assistant', data.reply);
+      saveChat();
+      speak(data.reply);
+    } catch (err) {
+      typing.remove();
+      note('chat-msg', err.message);
+    }
+    busy = false; refreshChatUi();
+  }
+
+  async function sendText(text) {
+    text = (text || '').trim();
+    if (!text || busy) return;
+    if (messages.length === 0 || messages[messages.length - 1].role !== 'assistant') return;
+    note('chat-msg', '');
+    messages.push({ role: 'user', content: text.slice(0, 2000) });
+    bubble('user', text);
+    saveChat();
+    await askBot();
+  }
+
+  $('send-btn').addEventListener('click', () => { const v = $('input').value; $('input').value = ''; sendText(v); });
+  $('input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('send-btn').click(); }
+  });
+
+  $('finish-btn').addEventListener('click', async () => {
+    stopVoice();
+    busy = true; refreshChatUi();
+    $('finish-btn').textContent = 'Writing your SOP...';
+    note('chat-msg', '');
+    try {
+      const data = await call('/finish', { body: { messages } });
+      store.del(KEY_CHAT); messages = []; complete = false;
+      renderSop(data.sop);
+      note('sop-msg', 'Done! We also emailed you a copy. You have ' + (data.sop_limit - data.sops_used) + ' free SOPs left.', 'ok');
+    } catch (err) { note('chat-msg', err.message); }
+    $('finish-btn').textContent = 'Generate my SOP';
+    busy = false; refreshChatUi();
+  });
+
+  // ── Browser voice (free, built into the browser) ──
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let voiceOn = false, recognizer = null;
+  if (!Recognition || !('speechSynthesis' in window)) {
+    $('voice-btn').disabled = true;
+    $('voice-status').textContent = 'Voice needs Chrome or Edge on a computer or Android.';
+  }
+  function setVoiceStatus(t, listening) {
+    $('voice-status').textContent = t;
+    $('voice-status').classList.toggle('listening', !!listening);
+  }
+  function listen() {
+    if (!voiceOn || busy) return;
+    recognizer = new Recognition();
+    recognizer.lang = 'en-US'; recognizer.interimResults = true; recognizer.continuous = false;
+    let finalText = '';
+    recognizer.onresult = (ev) => {
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        if (ev.results[i].isFinal) finalText += ev.results[i][0].transcript; else interim += ev.results[i][0].transcript;
+      }
+      $('input').value = (finalText + interim).trim();
+    };
+    recognizer.onerror = (ev) => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        voiceOn = false; $('voice-btn').textContent = 'Talk instead';
+        setVoiceStatus('Microphone access was blocked. Allow it in your browser, or type instead.');
+      }
+    };
+    recognizer.onend = () => {
+      recognizer = null;
+      const text = $('input').value.trim();
+      if (!voiceOn) return;
+      if (text) { $('input').value = ''; sendText(text); }
+      else listen();
+    };
+    setVoiceStatus('Listening... speak your answer, then pause.', true);
+    try { recognizer.start(); } catch (e) {}
+  }
+  function speak(text) {
+    if (!voiceOn) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = 1.02;
+    u.onend = () => listen();
+    setVoiceStatus('SOPBot is speaking...');
+    window.speechSynthesis.speak(u);
+  }
+  function stopVoice() {
+    voiceOn = false;
+    $('voice-btn').textContent = 'Talk instead';
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    if (recognizer) { try { recognizer.abort(); } catch (e) {} }
+    setVoiceStatus('');
+  }
+  $('voice-btn').addEventListener('click', () => {
+    if (voiceOn) { stopVoice(); return; }
+    voiceOn = true;
+    $('voice-btn').textContent = 'Stop talking - type instead';
+    const last = messages[messages.length - 1];
+    if (last && last.role === 'assistant') speak(last.content); else listen();
+  });
+
+  // ── SOP view ──
+  function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+  let lastSopText = '';
+  function renderSop(sop) {
+    const p = sop.process || {};
+    const doc = $('sop-doc'); doc.innerHTML = '';
+    const lines = [];
+    doc.appendChild(el('h2', p.process_name || 'Untitled process'));
+    lines.push((p.process_name || 'Untitled process').toUpperCase());
+    const meta = [['Company', sop.company_name], ['Documented by', sop.employee_name], ['Role', sop.employee_role],
+                  ['Frequency', p.frequency], ['Trigger', p.process_trigger]];
+    meta.forEach(([k, v]) => { if (v) { doc.appendChild(el('p', k + ': ' + v, 'meta')); lines.push(k + ': ' + v); } });
+    if (p.role_summary) { doc.appendChild(el('h3', 'Purpose')); doc.appendChild(el('p', p.role_summary)); lines.push('', 'PURPOSE', p.role_summary); }
+    if ((p.tools_and_resources || []).length) {
+      doc.appendChild(el('h3', 'Tools and resources')); doc.appendChild(el('p', p.tools_and_resources.join(', ')));
+      lines.push('', 'TOOLS AND RESOURCES', p.tools_and_resources.join(', '));
+    }
+    doc.appendChild(el('h3', 'Step-by-step')); lines.push('', 'STEP-BY-STEP');
+    (p.steps || []).forEach((s) => {
+      const box = el('div', '', 'step');
+      box.appendChild(el('strong', 'Step ' + s.step_number + ': ' + (s.title || '')));
+      box.appendChild(el('p', s.description || ''));
+      lines.push('', 'Step ' + s.step_number + ': ' + (s.title || ''), s.description || '');
+      [['Tools', (s.tools_used || []).join(', ')], ['Decisions', (s.decision_points || []).join('; ')],
+       ['Watch out for', (s.common_errors || []).join('; ')], ['Done when', s.completion_indicator]]
+        .forEach(([k, v]) => { if (v) { box.appendChild(el('small', k + ': ' + v)); lines.push(k + ': ' + v); } });
+      doc.appendChild(box);
+    });
+    if ((p.exception_handling || []).length) {
+      doc.appendChild(el('h3', 'If something goes wrong'));
+      const ul = el('ul'); p.exception_handling.forEach((x) => ul.appendChild(el('li', x))); doc.appendChild(ul);
+      lines.push('', 'IF SOMETHING GOES WRONG', ...p.exception_handling.map((x) => '- ' + x));
+    }
+    if (p.completion_criteria) { doc.appendChild(el('h3', 'Complete when')); doc.appendChild(el('p', p.completion_criteria)); lines.push('', 'COMPLETE WHEN', p.completion_criteria); }
+    if (p.insider_notes) { doc.appendChild(el('h3', 'Tips for new hires')); doc.appendChild(el('p', p.insider_notes)); lines.push('', 'TIPS FOR NEW HIRES', p.insider_notes); }
+    doc.appendChild(el('p', 'Generated by SOPBot - Dada AI', 'meta'));
+    lastSopText = lines.join('\n');
+    show('sop');
+  }
+  async function openSop(id) {
+    try { const data = await call('/sop/' + encodeURIComponent(id), { method: 'GET' }); note('sop-msg', ''); renderSop(data.sop.sop); }
+    catch (err) { note('home-msg', err.message); }
+  }
+  $('print-btn').addEventListener('click', () => window.print());
+  $('copy-btn').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(lastSopText); note('sop-msg', 'Copied.', 'ok'); }
+    catch (e) { note('sop-msg', 'Copy failed - use Print / Save as PDF instead.'); }
+  });
+
+  // ── Start ──
+  (async () => {
+    const params = new URLSearchParams(location.search);
+    const verifyToken = params.get('verify');
+    if (verifyToken) {
+      history.replaceState(null, '', location.pathname);
+      try {
+        session = null;
+        const data = await call('/verify', { body: { token: verifyToken } });
+        session = data.session; store.set(KEY_SESSION, session);
+        profile = data.profile; renderHome(); return;
+      } catch (err) { show('signup'); note('signup-msg', err.message); return; }
+    }
+    if (session) {
+      try { await loadProfile(); return; } catch (err) { show('signup'); note('signup-msg', err.message); return; }
+    }
+    show('signup');
+  })();
+})();
+</script>
+</body>
+</html>

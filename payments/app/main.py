@@ -24,6 +24,9 @@ log = logging.getLogger("payments")
 
 app = Flask(__name__)
 
+from app.trial import trial_bp  # noqa: E402
+app.register_blueprint(trial_bp)
+
 stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 PUBLIC_BASE_URL = os.environ["PUBLIC_BASE_URL"]  # e.g. https://pay.dadaai... - used for redirect URLs
