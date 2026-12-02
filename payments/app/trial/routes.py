@@ -89,6 +89,16 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _reason(e: Exception) -> str:
+    """Short, key-free failure category for diagnosing upstream errors."""
+    name = type(e).__name__
+    if name in ("AuthenticationError", "PermissionDeniedError"):
+        return name + ": check ANTHROPIC_API_KEY on the backend"
+    if "api_key" in str(e) or "ANTHROPIC_API_KEY" in str(e):
+        return name + ": ANTHROPIC_API_KEY is not set on the backend"
+    return name + ": " + re.sub(r"sk-[A-Za-z0-9_-]+", "[key]", str(e))[:200]
+
+
 def _err(message: str, status: int):
     return jsonify(error=message), status
 
@@ -368,7 +378,8 @@ def chat():
         )
     except Exception as e:
         log.error("Trial chat Claude call failed for %s: %s", user["id"], e)
-        return _err("The interviewer is having trouble right now. Please try again in a moment.", 502)
+        return jsonify(error="The interviewer is having trouble right now. Please try again in a moment.",
+                       reason=_reason(e)), 502
 
     text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
     complete = COMPLETE_MARKER in text
@@ -415,7 +426,8 @@ def finish():
         sop = _parse_json_object("".join(b.text for b in resp.content if getattr(b, "type", "") == "text"))
     except Exception as e:
         log.error("Trial SOP extraction failed for %s: %s", user["id"], e)
-        return _err("We couldn't write your SOP just now. Please try again - your credit was not used.", 502)
+        return jsonify(error="We couldn't write your SOP just now. Please try again - your credit was not used.",
+                       reason=_reason(e)), 502
 
     process = sop.get("process") or {}
     if not process.get("steps"):
