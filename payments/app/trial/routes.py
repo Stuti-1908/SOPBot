@@ -415,19 +415,23 @@ def finish():
 
     transcript = "\n".join(
         f"{'Interviewer' if m['role'] == 'assistant' else user['name']}: {m['content']}" for m in msgs)
-    try:
-        resp = _anthropic().messages.create(
-            model=MODEL,
-            max_tokens=4096,
-            system=EXTRACTION_PROMPT,
-            messages=[{"role": "user", "content":
-                       f"Company: {user['company']}\nInterviewee: {user['name']}\n\nTRANSCRIPT:\n{transcript}"}],
-        )
-        sop = _parse_json_object("".join(b.text for b in resp.content if getattr(b, "type", "") == "text"))
-    except Exception as e:
-        log.error("Trial SOP extraction failed for %s: %s", user["id"], e)
-        return jsonify(error="We couldn't write your SOP just now. Please try again - your credit was not used.",
-                       reason=_reason(e)), 502
+    sop = resp = None
+    for attempt in (1, 2):
+        try:
+            resp = _anthropic().messages.create(
+                model=MODEL,
+                max_tokens=4096,
+                system=EXTRACTION_PROMPT,
+                messages=[{"role": "user", "content":
+                           f"Company: {user['company']}\nInterviewee: {user['name']}\n\nTRANSCRIPT:\n{transcript}"}],
+            )
+            sop = _parse_json_object("".join(b.text for b in resp.content if getattr(b, "type", "") == "text"))
+            break
+        except Exception as e:
+            log.error("Trial SOP extraction attempt %s failed for %s: %s", attempt, user["id"], e)
+            if attempt == 2:
+                return jsonify(error="We couldn't write your SOP just now. Please try again - your credit was not used.",
+                               reason=_reason(e)), 502
 
     process = sop.get("process") or {}
     if not process.get("steps"):
