@@ -63,6 +63,9 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   .composer { display: flex; gap: 10px; }
   .composer textarea { resize: none; height: 54px; }
   .voice-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 0.85rem; color: var(--ink-soft); }
+  .voice-pick { font-size: 0.85rem; color: var(--ink-soft); display: inline-flex; align-items: center; gap: 6px; }
+  .voice-pick select { font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 8px; max-width: 220px; }
+  .voice-pick.hidden { display: none; }
   .listening { color: var(--accent); font-weight: 600; }
   .sop-doc h2 { font-size: 1.5rem; margin: 0 0 6px; }
   .sop-doc h3 { font-size: 1.05rem; margin: 22px 0 8px; }
@@ -142,6 +145,7 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
         </div>
         <div class="voice-bar">
           <button class="btn-ghost" id="voice-btn" type="button">Talk instead</button>
+          <label class="voice-pick no-print">Voice <select id="voice-select" aria-label="Voice"></select></label>
           <span id="voice-status"></span>
         </div>
         <div class="row" style="margin-top:18px;">
@@ -424,29 +428,52 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
     setVoiceStatus('Listening... speak your answer, then pause.', true);
     try { recognizer.start(); } catch (e) {}
   }
-  // Pick the most natural voice the browser offers (Edge has the best free ones).
-  let chosenVoice = null;
+  // Prefer natural-sounding FEMALE voices; the visitor can pick any other from the list.
+  let chosenVoice = null, voiceList = [];
+  const MALE = /(david|mark|guy|andrew|brian|ryan|daniel|george|james|richard|alex|fred|ralph|eric|roger|steffan|male)/i;
+  const FEMALE = /(aria|jenny|ava|emma|sonia|libby|michelle|zira|hazel|samantha|allison|serena|susan|karen|moira|tessa|victoria|nicky|female)/i;
+  function voiceScore(v) {
+    const n = v.name;
+    let sc = 0;
+    if (/natural|neural/i.test(n)) sc += 100;
+    if (/online/i.test(n)) sc += 30;
+    if (/google us english/i.test(n)) sc += 70;
+    if (/premium|enhanced|siri/i.test(n)) sc += 40;
+    if (FEMALE.test(n)) sc += 60;
+    if (MALE.test(n) && !FEMALE.test(n)) sc -= 120;
+    if (/^en[-_]US/i.test(v.lang)) sc += 10;
+    if (/compact|espeak/i.test(n)) sc -= 60;
+    return sc;
+  }
   function pickVoice() {
-    const voices = window.speechSynthesis.getVoices().filter((v) => /^en[-_]/i.test(v.lang));
-    if (!voices.length) return;
-    const score = (v) => {
-      const n = v.name;
-      let sc = 0;
-      if (/natural|neural/i.test(n)) sc += 100;
-      if (/online/i.test(n)) sc += 40;
-      if (/aria|jenny|guy|ava|andrew|emma|brian|sonia|libby|ryan/i.test(n)) sc += 20;
-      if (/google/i.test(n)) sc += 50;
-      if (/premium|enhanced|siri|samantha|allison|serena|daniel/i.test(n)) sc += 45;
-      if (/^en[-_]US/i.test(v.lang)) sc += 10;
-      if (/david|zira|mark|hazel|george|james|richard|compact|espeak/i.test(n)) sc -= 60;
-      return sc;
-    };
-    chosenVoice = voices.slice().sort((a, b) => score(b) - score(a))[0];
+    voiceList = window.speechSynthesis.getVoices().filter((v) => /^en[-_]/i.test(v.lang));
+    if (!voiceList.length) return;
+    voiceList.sort((a, b) => voiceScore(b) - voiceScore(a));
+    const saved = store.get('sopbot_voice_name');
+    chosenVoice = voiceList.find((v) => v.name === saved) || voiceList[0];
+    const sel = $('voice-select');
+    sel.innerHTML = '';
+    voiceList.forEach((v) => {
+      const o = document.createElement('option');
+      o.value = v.name; o.textContent = v.name.replace(/^(Microsoft|Google)\s+/i, '') + ' (' + v.lang + ')';
+      if (v === chosenVoice) o.selected = true;
+      sel.appendChild(o);
+    });
   }
   if ('speechSynthesis' in window) {
     pickVoice();
     window.speechSynthesis.onvoiceschanged = pickVoice;
-  }
+  } else { document.querySelector('.voice-pick').classList.add('hidden'); }
+  $('voice-select').addEventListener('change', (e) => {
+    chosenVoice = voiceList.find((v) => v.name === e.target.value) || chosenVoice;
+    store.set('sopbot_voice_name', chosenVoice.name);
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance("Hi, this is how I sound.");
+      u.voice = chosenVoice; u.lang = chosenVoice.lang; u.rate = 0.96;
+      window.speechSynthesis.speak(u);
+    } catch (err) {}
+  });
   function speak(text) {
     if (!voiceOn) return;
     window.speechSynthesis.cancel();
