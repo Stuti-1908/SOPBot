@@ -132,6 +132,7 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
       <div id="view-chat" class="hidden">
         <div class="row">
           <h1 style="font-size:1.6rem;margin:0;">Interview</h1>
+          <span class="credits no-print" id="chat-credits"></span>
           <button class="btn-ghost no-print" id="back-btn" type="button">Back to my SOPs</button>
         </div>
         <div class="chat" id="chat" aria-live="polite"></div>
@@ -161,6 +162,15 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
         </div>
         <div id="sop-msg" class="no-print"></div>
         <article class="sop-doc" id="sop-doc"></article>
+      </div>
+
+      <!-- Confirm sign-in (a person must click; email scanners can't) -->
+      <div id="view-confirm" class="hidden">
+        <div class="eyebrow">Free trial</div>
+        <h1>You're in. Ready to start?</h1>
+        <p class="lede">Open your free SOP workspace and document your first process.</p>
+        <button class="btn-primary" id="confirm-btn" type="button">Open my free SOPs</button>
+        <div id="confirm-msg"></div>
       </div>
 
       <!-- Loading -->
@@ -198,7 +208,7 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   let busy = false;
 
   function show(view) {
-    ['signup', 'home', 'chat', 'sop', 'loading'].forEach((v) => $('view-' + v).classList.toggle('hidden', v !== view));
+    ['signup', 'home', 'chat', 'sop', 'confirm', 'loading'].forEach((v) => $('view-' + v).classList.toggle('hidden', v !== view));
     window.scrollTo(0, 0);
   }
   function note(id, text, kind) {
@@ -248,10 +258,11 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   });
 
   // ── Home ──
+  function creditsText() { return profile.sops_used + ' of ' + profile.sop_limit + ' free SOPs used'; }
   function renderHome() {
     $('home-title').textContent = profile.company + ' SOPs';
     const left = profile.sop_limit - profile.sops_used;
-    $('credits').textContent = profile.sops_used + ' of ' + profile.sop_limit + ' free SOPs used';
+    $('credits').textContent = creditsText();
     $('start-btn').disabled = left <= 0;
     note('home-msg', left <= 0 ? "You've used all your free SOPs. Get a pack to keep documenting - and let your whole team call it in." : '', 'ok');
     if (left <= 0) {
@@ -305,11 +316,16 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   async function startInterview() {
     note('chat-msg', ''); $('chat').innerHTML = '';
     const saved = JSON.parse(store.get(KEY_CHAT) || 'null');
+    $('chat-credits').textContent = creditsText();
     show('chat');
+    if (voiceSupported && voicePref()) voiceOn = true;
+    setVoiceLabel();
     if (saved && saved.messages && saved.messages.length) {
       messages = saved.messages; complete = !!saved.complete;
       messages.forEach((m) => bubble(m.role, m.content));
       refreshChatUi();
+      const last = messages[messages.length - 1];
+      if (voiceOn) { if (last && last.role === 'assistant') speak(last.content); else listen(); }
       return;
     }
     messages = []; complete = false;
@@ -358,6 +374,7 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
     try {
       const data = await call('/finish', { body: { messages } });
       store.del(KEY_CHAT); messages = []; complete = false;
+      profile.sops_used = data.sops_used; profile.sop_limit = data.sop_limit;
       renderSop(data.sop, data.sop_id);
       note('sop-msg', 'Done! We also emailed you a copy. You have ' + (data.sop_limit - data.sops_used) + ' free SOPs left.', 'ok');
     } catch (err) { note('chat-msg', err.message); }
@@ -367,10 +384,13 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
 
   // ── Browser voice (free, built into the browser) ──
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const voiceSupported = !!Recognition && 'speechSynthesis' in window;
   let voiceOn = false, recognizer = null;
-  if (!Recognition || !('speechSynthesis' in window)) {
+  const voicePref = () => store.get('sopbot_voice') !== 'off';
+  function setVoiceLabel() { $('voice-btn').textContent = voiceOn ? 'Type instead' : 'Talk instead'; }
+  if (!voiceSupported) {
     $('voice-btn').disabled = true;
-    $('voice-status').textContent = 'Voice needs Chrome or Edge on a computer or Android.';
+    $('voice-status').textContent = 'Voice needs Chrome or Edge on a computer or Android. You can type your answers.';
   }
   function setVoiceStatus(t, listening) {
     $('voice-status').textContent = t;
@@ -390,8 +410,8 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
     };
     recognizer.onerror = (ev) => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-        voiceOn = false; $('voice-btn').textContent = 'Talk instead';
-        setVoiceStatus('Microphone access was blocked. Allow it in your browser, or type instead.');
+        voiceOn = false; setVoiceLabel();
+        setVoiceStatus('Microphone access was blocked. Allow it in your browser, or just type your answers.');
       }
     };
     recognizer.onend = () => {
@@ -445,15 +465,15 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   }
   function stopVoice() {
     voiceOn = false;
-    $('voice-btn').textContent = 'Talk instead';
+    setVoiceLabel();
     try { window.speechSynthesis.cancel(); } catch (e) {}
     if (recognizer) { try { recognizer.abort(); } catch (e) {} }
     setVoiceStatus('');
   }
   $('voice-btn').addEventListener('click', () => {
-    if (voiceOn) { stopVoice(); return; }
-    voiceOn = true;
-    $('voice-btn').textContent = 'Stop talking - type instead';
+    if (voiceOn) { stopVoice(); store.set('sopbot_voice', 'off'); return; }
+    store.set('sopbot_voice', 'on');
+    voiceOn = true; setVoiceLabel();
     const last = messages[messages.length - 1];
     if (last && last.role === 'assistant') speak(last.content); else listen();
   });
@@ -526,13 +546,21 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
     const params = new URLSearchParams(location.search);
     const verifyToken = params.get('verify');
     if (verifyToken) {
-      history.replaceState(null, '', location.pathname);
-      try {
-        session = null;
-        const data = await call('/verify', { body: { token: verifyToken } });
-        session = data.session; store.set(KEY_SESSION, session);
-        profile = data.profile; renderHome(); return;
-      } catch (err) { show('signup'); note('signup-msg', err.message); return; }
+      show('confirm');
+      $('confirm-btn').addEventListener('click', async () => {
+        const btn = $('confirm-btn'); btn.disabled = true; note('confirm-msg', '');
+        try {
+          session = null;
+          const data = await call('/verify', { body: { token: verifyToken } });
+          history.replaceState(null, '', location.pathname);
+          session = data.session; store.set(KEY_SESSION, session);
+          profile = data.profile; renderHome();
+        } catch (err) {
+          history.replaceState(null, '', location.pathname);
+          show('signup'); note('signup-msg', err.message);
+        }
+      });
+      return;
     }
     if (session) {
       try { await loadProfile(); return; } catch (err) { show('signup'); note('signup-msg', err.message); return; }
