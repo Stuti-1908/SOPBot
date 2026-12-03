@@ -47,6 +47,9 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   .wiq-card p:last-child { margin-bottom: 0; }
   .privacy-line { font-size: 0.85rem; color: var(--ink-soft); line-height: 1.5; margin: 0 0 16px; }
   .privacy-line a { color: var(--accent); }
+  .mydata { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 0.85rem; color: var(--ink-faint); display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .mydata button { background: none; border: none; color: var(--ink-soft); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+  .mydata a { color: var(--ink-soft); }
   .hint { font-size: 0.85rem; color: var(--ink-soft); margin: -6px 0 12px; line-height: 1.5; }
   .consent { display: flex; gap: 10px; align-items: flex-start; font-size: 0.82rem; color: var(--ink-soft); margin: 0 0 18px; line-height: 1.5; }
   .consent input { margin-top: 3px; accent-color: var(--accent); }
@@ -137,6 +140,12 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
         <div id="home-msg"></div>
         <div class="wiq-card" id="wiq-card"></div>
         <ul class="sop-list" id="sop-list"></ul>
+        <div class="mydata no-print">
+          <span>Your data:</span>
+          <button type="button" id="export-btn">Download my data</button>
+          <button type="button" id="delete-btn">Delete my data</button>
+          <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+        </div>
       </div>
 
       <!-- 3. Interview -->
@@ -325,6 +334,23 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   }
 
   $('signout-btn').addEventListener('click', signOut);
+  $('export-btn').addEventListener('click', async () => {
+    try {
+      const res = await fetch(API + '/export', { headers: { Authorization: 'Bearer ' + session } });
+      if (!res.ok) throw new Error('Could not download your data. Please try again.');
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a'); a.href = url; a.download = 'my-sopbot-data.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000);
+    } catch (err) { note('home-msg', err.message); }
+  });
+  $('delete-btn').addEventListener('click', async () => {
+    if (!confirm('Permanently delete your name, company, phone, interviews and SOPs? This cannot be undone.')) return;
+    try {
+      await call('/delete', { body: { confirm: true } });
+      signOut();
+      note('signup-msg', 'Your data has been deleted. We emailed you a confirmation.', 'ok');
+    } catch (err) { note('home-msg', err.message); }
+  });
   $('start-btn').addEventListener('click', startInterview);
   $('back-btn').addEventListener('click', () => { stopVoice(); renderHome(); });
   $('sop-back-btn').addEventListener('click', () => loadProfile().catch((e) => note('sop-msg', e.message)));

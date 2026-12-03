@@ -1,7 +1,7 @@
 # Privacy requests (delete / download my data)
 
-The privacy page promises deletion confirmed within **7 days** of an email to privacy@thesopbot.com.
-Make sure that mailbox exists and someone checks it.
+Website trial visitors can delete or download their own data instantly from their workspace (no action needed).
+For everyone else, the privacy page promises deletion confirmed within **7 days** of an email to dwayne@digital-dada.com.
 
 ## Website free trial (Supabase)
 1. Find the person: Supabase -> Table Editor -> `trial_users`, search by email.

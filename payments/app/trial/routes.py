@@ -281,6 +281,8 @@ def signup():
         if sent and _now() - datetime.fromisoformat(sent) < timedelta(seconds=RESEND_COOLDOWN_SECONDS):
             return jsonify(status="sent")
     else:
+        if db.table("trial_users").select("id").eq("email", "h:" + _hash(email)).limit(1).execute().data:
+            return _err("This email has already used its free trial. Contact us if you'd like to do more.", 409)
         if domain not in FREE_MAIL_DOMAINS:
             same_company = db.table("trial_users").select("id").eq("email_domain", domain).limit(1).execute().data
             if same_company:
@@ -636,3 +638,43 @@ def cron_reminders():
         }).eq("id", user["id"]).execute()
         sent += 1
     return jsonify(checked=len(users), due=len(plan), sent=sent, dry_run=dry, plan=plan if dry else None)
+
+
+# ── Your data: instant download and delete ───────────────────────────────────
+
+@trial_bp.route("/export", methods=["GET"])
+def export_data():
+    user = _current_user()
+    if not user:
+        return _err("Please sign in again.", 401)
+    sops = (_supabase().table("trial_sops").select("process_name, sop, transcript, created_at")
+            .eq("trial_user_id", user["id"]).order("created_at").execute().data or [])
+    data = {"name": user["name"], "company": user["company"], "email": user["email"], "phone": user.get("phone"),
+            "signed_up": user["created_at"], "sops_created": user["sops_used"], "sops": sops}
+    return Response(json.dumps(data, indent=2), mimetype="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="my-sopbot-data.json"'})
+
+
+@trial_bp.route("/delete", methods=["POST"])
+def delete_data():
+    """Erase everything personal. Only a one-way fingerprint of the email, the company email domain and the
+    SOP count are kept, so deleting and re-registering can't be used to get more free SOPs."""
+    user = _current_user()
+    if not user:
+        return _err("Please sign in again.", 401)
+    if (request.get_json(silent=True) or {}).get("confirm") is not True:
+        return _err("Please confirm you want to delete your data.", 400)
+    db = _supabase()
+    email, name = user["email"], user["name"]
+    db.table("trial_sops").delete().eq("trial_user_id", user["id"]).execute()
+    db.table("trial_users").update({
+        "email": "h:" + _hash(email), "name": "", "company": "", "phone": "", "sms_consent_at": None,
+        "session_token_hash": None, "verify_token_hash": None, "verify_sent_at": None,
+        "reminders_paused": True, "last_sop_at": None, "wiq_requested_at": None,
+    }).eq("id", user["id"]).execute()
+    _send_email(email, "Your SOPBot data has been deleted", _email_shell(
+        "Your data has been deleted",
+        f"<p>Hi {html.escape(name)},</p><p>As you asked, we've permanently deleted your name, company, phone number, "
+        "interviews and SOPs from the SOPBot free trial. We keep only a one-way fingerprint of your email address so "
+        "the free trial can't be repeated.</p><p>Thanks for trying SOPBot.</p>"))
+    return jsonify(status="deleted")
