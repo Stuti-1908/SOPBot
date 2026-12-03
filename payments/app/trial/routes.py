@@ -9,6 +9,7 @@ spends one credit, and emails a copy.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import html
 import json
 import logging
@@ -35,6 +36,14 @@ NOTIFY_EMAILS = [e.strip() for e in os.environ.get("TRIAL_NOTIFY_EMAILS", "").sp
 EMAIL_WEBHOOK_URL = os.environ.get("CUSTOMER_WELCOME_WEBHOOK_URL", "")
 EMAIL_WEBHOOK_SECRET = os.environ.get("CUSTOMER_WELCOME_WEBHOOK_SECRET", "")
 EMAIL_FROM = os.environ.get("WELCOME_EMAIL_FROM", "")
+
+CRON_SECRET = os.environ.get("CRON_SECRET", "")
+WIQ_MIN_SOPS = int(os.environ.get("TRIAL_WIQ_MIN_SOPS", "2"))
+REMINDER_FIRST_AFTER = timedelta(hours=24)
+REMINDER_SECOND_AFTER = timedelta(hours=72)
+REMINDER_MAX_EACH = 2
+REMINDER_WINDOW = timedelta(days=21)
+REMINDER_MAX_PER_RUN = 50
 
 MAX_USER_TURNS = 60
 MAX_MESSAGE_CHARS = 2000
@@ -204,6 +213,7 @@ def _public_profile(user: dict) -> dict:
     return {
         "name": user["name"], "company": user["company"], "email": user["email"],
         "sops_used": user["sops_used"], "sop_limit": SOP_LIMIT, "sops": sops,
+        "wiq_requested": bool(user.get("wiq_requested_at")), "wiq_min_sops": WIQ_MIN_SOPS,
     }
 
 
@@ -454,7 +464,7 @@ def finish():
         return _err("There aren't enough steps yet. Describe what you do step by step, then try again.", 422)
 
     db = _supabase()
-    spent = (db.table("trial_users").update({"sops_used": user["sops_used"] + 1})
+    spent = (db.table("trial_users").update({"sops_used": user["sops_used"] + 1, "last_sop_at": _now().isoformat()})
              .eq("id", user["id"]).eq("sops_used", user["sops_used"]).execute().data)
     if not spent:
         return _err("Your SOP count changed in another tab. Please refresh and try again.", 409)
@@ -477,3 +487,152 @@ def finish():
                                  _sop_html(sop)))
 
     return jsonify(sop_id=row["id"], sop=sop, sops_used=user["sops_used"] + 1, sop_limit=SOP_LIMIT)
+
+
+# ── Free WorkflowIQ request ──────────────────────────────────────────────────
+
+@trial_bp.route("/workflowiq-request", methods=["POST"])
+def workflowiq_request():
+    user = _current_user()
+    if not user:
+        return _err("Please sign in again.", 401)
+    if user.get("wiq_requested_at"):
+        return jsonify(status="already")
+    if user["sops_used"] < WIQ_MIN_SOPS:
+        return _err(f"Document at least {WIQ_MIN_SOPS} processes to unlock your free WorkflowIQ report.", 403)
+
+    db = _supabase()
+    claimed = (db.table("trial_users").update({"wiq_requested_at": _now().isoformat()})
+               .eq("id", user["id"]).is_("wiq_requested_at", "null").execute().data)
+    if not claimed:
+        return jsonify(status="already")
+
+    sops = (db.table("trial_sops").select("process_name, sop, created_at")
+            .eq("trial_user_id", user["id"]).order("created_at").execute().data or [])
+    body = "".join(
+        f'<h3 style="font-family:Georgia,serif;margin:22px 0 6px;border-top:1px solid #E3D9C6;padding-top:14px;">'
+        f'SOP {i}: {html.escape(r["process_name"])}</h3>{_sop_html(r["sop"])}' for i, r in enumerate(sops, 1))
+    contact = (f"<p><b>{html.escape(user['name'])}</b>, {html.escape(user['company'])}<br>"
+               f"{html.escape(user['email'])} | {html.escape(user.get('phone') or 'no phone')}</p>"
+               f"<p>Requested their <b>free WorkflowIQ report</b> on {len(sops)} SOPs. Run it in the WorkflowIQ "
+               "tool and email them the PDF.</p>")
+    for to in NOTIFY_EMAILS:
+        _send_email(to, f"FREE WorkflowIQ request: {user['company']} ({len(sops)} SOPs)",
+                    _email_shell("Free WorkflowIQ report requested", contact + body))
+    _send_email(user["email"], "We're preparing your free WorkflowIQ report", _email_shell(
+        "Your free WorkflowIQ report is on its way",
+        f"<p>Hi {html.escape(user['name'])},</p><p>Thanks for requesting your free WorkflowIQ report. We're analysing "
+        f"your {len(sops)} SOPs to find what's worth automating first, scored by impact and effort. "
+        "We'll email it to you as soon as it's ready.</p>"))
+    return jsonify(status="requested")
+
+
+# ── Reminder emails ──────────────────────────────────────────────────────────
+
+def _stop_sig(user_id: str) -> str:
+    return hmac.new(CRON_SECRET.encode(), user_id.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+@trial_bp.route("/unsubscribe", methods=["POST"])
+def unsubscribe():
+    body = request.get_json(silent=True) or {}
+    uid, sig = str(body.get("uid", "")), str(body.get("sig", ""))
+    if not CRON_SECRET or not uid or not hmac.compare_digest(sig, _stop_sig(uid)):
+        return _err("This opt-out link isn't valid.", 400)
+    _supabase().table("trial_users").update({"reminders_paused": True}).eq("id", uid).execute()
+    return jsonify(status="stopped")
+
+
+def _parse(ts):
+    return datetime.fromisoformat(ts) if ts else None
+
+
+def _due_reminder(user: dict, now: datetime):
+    """Return 'sop' or 'wiq' if this person should get a reminder now, else None."""
+    if user.get("reminders_paused"):
+        return None
+    created = _parse(user["created_at"])
+    if now - created > REMINDER_WINDOW:
+        return None
+    last = _parse(user.get("last_reminder_at"))
+
+    def ready(sent: int, anchor) -> bool:
+        if sent >= REMINDER_MAX_EACH:
+            return False
+        if sent == 0:
+            return now - anchor >= REMINDER_FIRST_AFTER
+        return bool(last) and now - last >= REMINDER_SECOND_AFTER
+
+    if user["sops_used"] == 0:
+        return "sop" if ready(user.get("sop_reminders_sent") or 0, _parse(user.get("verified_at")) or created) else None
+    if user.get("wiq_requested_at"):
+        return None
+    anchor = _parse(user.get("last_sop_at")) or created
+    return "wiq" if ready(user.get("wiq_reminders_sent") or 0, anchor) else None
+
+
+def _reminder_email(kind: str, user: dict, link: str, stop_link: str, nth: int):
+    name = html.escape(user["name"])
+    button = (f'<p style="margin:22px 0;"><a href="{html.escape(link)}" style="background:#C1602A;color:#FAF6EF;'
+              'padding:12px 26px;border-radius:4px;text-decoration:none;font-weight:bold;">%s</a></p>')
+    footer = (f'<p style="color:#9B9184;font-size:12px;margin-top:22px;">Don\'t want reminders? '
+              f'<a href="{html.escape(stop_link)}" style="color:#9B9184;">Stop them here</a>.</p>')
+    used = user["sops_used"]
+    if kind == "sop":
+        started = bool(user.get("verified_at"))
+        subject = ("Your free SOP is waiting" if nth == 0 else "Last reminder: your free SOP") + f", {user['name']}"
+        intro = ("You started your free SOPBot trial for %s but haven't created an SOP yet." if started else
+                 "You signed up for a free SOPBot trial for %s - you're one click from your first SOP.") % html.escape(user["company"])
+        inner = (f"<p>Hi {name},</p><p>{intro}</p>"
+                 "<p>It takes about 10-15 minutes. Talk or type through how you do one process, and SOPBot turns it into "
+                 f"a clear, step-by-step document your team can follow. You have {SOP_LIMIT} free SOPs.</p>"
+                 + button % ("Continue my free SOP") + footer)
+        return subject, _email_shell("Finish your free SOP", inner)
+    if used >= WIQ_MIN_SOPS:
+        subject = "Your free WorkflowIQ report is ready to request" if nth == 0 else "Don't forget your free WorkflowIQ report"
+        inner = (f"<p>Hi {name},</p><p>You've documented {used} processes - enough to unlock your <b>free WorkflowIQ "
+                 "report</b>.</p><p>WorkflowIQ reads your SOPs and shows you exactly what to automate first, scored by "
+                 "impact and effort, with the hours it could save each week.</p>"
+                 "<p>Open your workspace and click <b>Request my free WorkflowIQ report</b>.</p>"
+                 + button % "Request my free report" + footer)
+    else:
+        need = WIQ_MIN_SOPS - used
+        subject = "One more SOP unlocks your free WorkflowIQ report" if nth == 0 else "Unlock your free WorkflowIQ report"
+        inner = (f"<p>Hi {name},</p><p>Great start - you've documented {used} process. Document <b>{need} more</b> "
+                 "and you unlock a <b>free WorkflowIQ report</b>: a scored list of what to automate first, with the "
+                 "hours it could save each week.</p>" + button % "Document another process" + footer)
+    return subject, _email_shell("Your free WorkflowIQ report", inner)
+
+
+@trial_bp.route("/cron/reminders", methods=["GET"])
+def cron_reminders():
+    auth = request.headers.get("Authorization", "")
+    if not CRON_SECRET or not hmac.compare_digest(auth, f"Bearer {CRON_SECRET}"):
+        return _err("Not authorised.", 401)
+    dry = request.args.get("dry") == "1"
+    db = _supabase()
+    now = _now()
+    users = (db.table("trial_users").select("*").eq("reminders_paused", False)
+             .gte("created_at", (now - REMINDER_WINDOW).isoformat()).execute().data or [])
+    sent, plan = 0, []
+    for user in users:
+        kind = _due_reminder(user, now)
+        if not kind:
+            continue
+        nth = (user.get("sop_reminders_sent") if kind == "sop" else user.get("wiq_reminders_sent")) or 0
+        plan.append({"email": user["email"], "kind": kind, "nth": nth})
+        if dry or sent >= REMINDER_MAX_PER_RUN:
+            continue
+        token = secrets.token_urlsafe(32)
+        link = f"{TRIAL_PAGE_URL}?verify={token}"
+        stop_link = f"{TRIAL_PAGE_URL}?stop={user['id']}.{_stop_sig(user['id'])}"
+        subject, body = _reminder_email(kind, user, link, stop_link, nth)
+        if not _send_email(user["email"], subject, body):
+            continue
+        counter = "sop_reminders_sent" if kind == "sop" else "wiq_reminders_sent"
+        db.table("trial_users").update({
+            counter: nth + 1, "last_reminder_at": now.isoformat(),
+            "verify_token_hash": _hash(token), "verify_sent_at": now.isoformat(),
+        }).eq("id", user["id"]).execute()
+        sent += 1
+    return jsonify(checked=len(users), due=len(plan), sent=sent, dry_run=dry, plan=plan if dry else None)

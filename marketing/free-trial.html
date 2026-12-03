@@ -41,6 +41,10 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
     background: var(--ground); border: 1px solid var(--rule); border-radius: 8px;
   }
   .field input:focus, .composer textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .wiq-card { margin-top: 18px; padding: 16px 18px; background: var(--ground); border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: 8px; line-height: 1.55; }
+  .wiq-card h3 { margin: 0 0 6px; font-size: 1rem; }
+  .wiq-card p { margin: 0 0 10px; color: var(--ink-soft); font-size: 0.92rem; }
+  .wiq-card p:last-child { margin-bottom: 0; }
   .hint { font-size: 0.85rem; color: var(--ink-soft); margin: -6px 0 12px; line-height: 1.5; }
   .consent { display: flex; gap: 10px; align-items: flex-start; font-size: 0.82rem; color: var(--ink-soft); margin: 0 0 18px; line-height: 1.5; }
   .consent input { margin-top: 3px; accent-color: var(--accent); }
@@ -128,6 +132,7 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
           <button class="btn-ghost" id="signout-btn" type="button">Sign out</button>
         </div>
         <div id="home-msg"></div>
+        <div class="wiq-card" id="wiq-card"></div>
         <ul class="sop-list" id="sop-list"></ul>
       </div>
 
@@ -263,6 +268,27 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
 
   // ── Home ──
   function creditsText() { return profile.sops_used + ' of ' + profile.sop_limit + ' free SOPs used'; }
+  function renderWiq() {
+    const card = $('wiq-card'); card.innerHTML = '';
+    const used = profile.sops_used, need = profile.wiq_min_sops;
+    card.appendChild(el('h3', 'Free WorkflowIQ report'));
+    if (profile.wiq_requested) {
+      card.appendChild(el('p', "Requested - we're analysing your SOPs and will email your report as soon as it's ready."));
+    } else if (used >= need) {
+      card.appendChild(el('p', 'WorkflowIQ reads your SOPs and shows what to automate first, scored by impact and effort, with the hours it could save each week. It is free for you.'));
+      const b = el('button', 'Request my free WorkflowIQ report', 'btn-primary'); b.type = 'button';
+      b.addEventListener('click', async () => {
+        b.disabled = true; b.textContent = 'Requesting...';
+        try { await call('/workflowiq-request', { body: {} }); profile.wiq_requested = true; renderWiq(); }
+        catch (err) { note('home-msg', err.message); b.disabled = false; b.textContent = 'Request my free WorkflowIQ report'; }
+      });
+      card.appendChild(b);
+    } else {
+      const more = need - used;
+      card.appendChild(el('p', 'Document ' + more + ' more process' + (more === 1 ? '' : 'es') +
+        ' to unlock a free WorkflowIQ report: a scored list of what to automate first.'));
+    }
+  }
   function renderHome() {
     $('home-title').textContent = profile.company + ' SOPs';
     const left = profile.sop_limit - profile.sops_used;
@@ -275,6 +301,7 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
       a.textContent = 'See SOPBot packs';
       $('home-msg').appendChild(a);
     }
+    renderWiq();
     const list = $('sop-list'); list.innerHTML = '';
     profile.sops.forEach((s) => {
       const li = document.createElement('li');
@@ -571,6 +598,15 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   // ── Start ──
   (async () => {
     const params = new URLSearchParams(location.search);
+    const stopParam = params.get('stop');
+    if (stopParam) {
+      history.replaceState(null, '', location.pathname);
+      const [uid, sig] = stopParam.split('.');
+      show('signup');
+      try { await call('/unsubscribe', { body: { uid, sig } }); note('signup-msg', "Done - we won't send you any more reminder emails.", 'ok'); }
+      catch (err) { note('signup-msg', err.message); }
+      return;
+    }
     const verifyToken = params.get('verify');
     if (verifyToken) {
       show('confirm');
