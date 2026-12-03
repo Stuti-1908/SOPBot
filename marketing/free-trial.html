@@ -430,8 +430,8 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   }
   // Prefer natural-sounding FEMALE voices; the visitor can pick any other from the list.
   let chosenVoice = null, voiceList = [];
-  const MALE = /(david|mark|guy|andrew|brian|ryan|daniel|george|james|richard|alex|fred|ralph|eric|roger|steffan|male)/i;
-  const FEMALE = /(aria|jenny|ava|emma|sonia|libby|michelle|zira|hazel|samantha|allison|serena|susan|karen|moira|tessa|victoria|nicky|female)/i;
+  const MALE = /\b(david|mark|guy|andrew|brian|ryan|daniel|george|james|richard|alex|fred|ralph|eric|roger|steffan|male)\b/i;
+  const FEMALE = /\b(aria|jenny|ava|emma|sonia|libby|michelle|zira|hazel|samantha|allison|serena|susan|karen|moira|tessa|victoria|nicky|female)\b/i;
   function voiceScore(v) {
     const n = v.name;
     let sc = 0;
