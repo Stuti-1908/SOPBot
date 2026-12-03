@@ -19,7 +19,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
 log = logging.getLogger("payments.trial")
 
@@ -351,6 +351,22 @@ def get_sop(sop_id: str):
     if not rows:
         return _err("SOP not found.", 404)
     return jsonify(sop=rows[0])
+
+
+@trial_bp.route("/sop/<sop_id>/pdf", methods=["GET"])
+def get_sop_pdf(sop_id: str):
+    user = _current_user()
+    if not user:
+        return _err("Please sign in again.", 401)
+    rows = (_supabase().table("trial_sops").select("sop")
+            .eq("id", sop_id).eq("trial_user_id", user["id"]).limit(1).execute().data)
+    if not rows:
+        return _err("SOP not found.", 404)
+    from app.trial.pdf import build_sop_pdf
+    pdf = build_sop_pdf(rows[0]["sop"], user["company"], user["name"])
+    name = re.sub(r"[^A-Za-z0-9]+", "-", (rows[0]["sop"].get("process") or {}).get("process_name") or "SOP").strip("-")
+    return Response(pdf, mimetype="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="SOP-{name[:60]}.pdf"'})
 
 
 @trial_bp.route("/chat", methods=["POST"])

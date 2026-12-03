@@ -156,7 +156,7 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
           <button class="btn-ghost" id="sop-back-btn" type="button">Back to my SOPs</button>
           <div class="row">
             <button class="btn-ghost" id="copy-btn" type="button">Copy text</button>
-            <button class="btn-primary" id="print-btn" type="button">Print / Save as PDF</button>
+            <button class="btn-primary" id="pdf-btn" type="button">Download PDF</button>
           </div>
         </div>
         <div id="sop-msg" class="no-print"></div>
@@ -358,7 +358,7 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
     try {
       const data = await call('/finish', { body: { messages } });
       store.del(KEY_CHAT); messages = []; complete = false;
-      renderSop(data.sop);
+      renderSop(data.sop, data.sop_id);
       note('sop-msg', 'Done! We also emailed you a copy. You have ' + (data.sop_limit - data.sops_used) + ' free SOPs left.', 'ok');
     } catch (err) { note('chat-msg', err.message); }
     $('finish-btn').textContent = 'Generate my SOP';
@@ -404,14 +404,44 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
     setVoiceStatus('Listening... speak your answer, then pause.', true);
     try { recognizer.start(); } catch (e) {}
   }
+  // Pick the most natural voice the browser offers (Edge has the best free ones).
+  let chosenVoice = null;
+  function pickVoice() {
+    const voices = window.speechSynthesis.getVoices().filter((v) => /^en[-_]/i.test(v.lang));
+    if (!voices.length) return;
+    const score = (v) => {
+      const n = v.name;
+      let sc = 0;
+      if (/natural|neural/i.test(n)) sc += 100;
+      if (/online/i.test(n)) sc += 40;
+      if (/aria|jenny|guy|ava|andrew|emma|brian|sonia|libby|ryan/i.test(n)) sc += 20;
+      if (/google/i.test(n)) sc += 50;
+      if (/premium|enhanced|siri|samantha|allison|serena|daniel/i.test(n)) sc += 45;
+      if (/^en[-_]US/i.test(v.lang)) sc += 10;
+      if (/david|zira|mark|hazel|george|james|richard|compact|espeak/i.test(n)) sc -= 60;
+      return sc;
+    };
+    chosenVoice = voices.slice().sort((a, b) => score(b) - score(a))[0];
+  }
+  if ('speechSynthesis' in window) {
+    pickVoice();
+    window.speechSynthesis.onvoiceschanged = pickVoice;
+  }
   function speak(text) {
     if (!voiceOn) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US'; u.rate = 1.02;
-    u.onend = () => listen();
+    if (!chosenVoice) pickVoice();
+    // Short chunks sound more natural and avoid long-text cutoffs in some browsers.
+    const clean = text.replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim();
+    const parts = clean.match(/[^.!?]+[.!?]*\s*/g) || [clean];
     setVoiceStatus('SOPBot is speaking...');
-    window.speechSynthesis.speak(u);
+    parts.forEach((part, i) => {
+      const u = new SpeechSynthesisUtterance(part.trim());
+      if (chosenVoice) { u.voice = chosenVoice; u.lang = chosenVoice.lang; } else { u.lang = 'en-US'; }
+      u.rate = 0.96; u.pitch = 1.0;
+      if (i === parts.length - 1) u.onend = () => listen();
+      window.speechSynthesis.speak(u);
+    });
   }
   function stopVoice() {
     voiceOn = false;
@@ -431,8 +461,9 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
   // ── SOP view ──
   function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
   let lastSopText = '';
-  function renderSop(sop) {
+  function renderSop(sop, sopId) {
     const p = sop.process || {};
+    currentSopId = sopId; currentSopName = p.process_name || 'SOP';
     const doc = $('sop-doc'); doc.innerHTML = '';
     const lines = [];
     doc.appendChild(el('h2', p.process_name || 'Untitled process'));
@@ -468,10 +499,23 @@ src="https://www.facebook.com/tr?id=1105832531632003&ev=PageView&noscript=1"
     show('sop');
   }
   async function openSop(id) {
-    try { const data = await call('/sop/' + encodeURIComponent(id), { method: 'GET' }); note('sop-msg', ''); renderSop(data.sop.sop); }
+    try { const data = await call('/sop/' + encodeURIComponent(id), { method: 'GET' }); note('sop-msg', ''); renderSop(data.sop.sop, id); }
     catch (err) { note('home-msg', err.message); }
   }
-  $('print-btn').addEventListener('click', () => window.print());
+  let currentSopId = null, currentSopName = 'SOP';
+  $('pdf-btn').addEventListener('click', async () => {
+    const btn = $('pdf-btn'); btn.disabled = true; btn.textContent = 'Preparing PDF...';
+    try {
+      const res = await fetch(API + '/sop/' + encodeURIComponent(currentSopId) + '/pdf', { headers: { Authorization: 'Bearer ' + session } });
+      if (!res.ok) throw new Error('Could not create the PDF. Please try again.');
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url; a.download = 'SOP-' + currentSopName.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    } catch (err) { note('sop-msg', err.message); }
+    btn.disabled = false; btn.textContent = 'Download PDF';
+  });
   $('copy-btn').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(lastSopText); note('sop-msg', 'Copied.', 'ok'); }
     catch (e) { note('sop-msg', 'Copy failed - use Print / Save as PDF instead.'); }
